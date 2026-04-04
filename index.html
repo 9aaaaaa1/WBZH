@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>在线文本转换工具</title>
+<style>
+    body {
+        font-family: "Microsoft YaHei", sans-serif;
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        margin: 0;
+        padding: 0;
+        color: #333;
+    }
+
+    .container {
+        max-width: 720px;
+        margin: 60px auto;
+        background: #fff;
+        padding: 30px;
+        border-radius: 15px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    }
+
+    h1 {
+        text-align: center;
+        margin-bottom: 20px;
+    }
+
+    input, button {
+        width: 100%;
+        padding: 12px;
+        margin-top: 10px;
+        border-radius: 8px;
+        border: 1px solid #ddd;
+        font-size: 14px;
+    }
+
+    button {
+        background: #667eea;
+        color: #fff;
+        border: none;
+        cursor: pointer;
+        transition: 0.3s;
+    }
+
+    button:hover {
+        background: #5a67d8;
+    }
+
+    .row {
+        display: flex;
+        gap: 10px;
+    }
+
+    .row input {
+        flex: 1;
+    }
+
+    textarea {
+        width: 100%;
+        height: 160px;
+        margin-top: 10px;
+        border-radius: 8px;
+        border: 1px solid #ddd;
+        padding: 10px;
+        resize: none;
+    }
+
+    .download-btn {
+        background: #28a745;
+    }
+
+    .download-btn:hover {
+        background: #218838;
+    }
+
+    .preset-btn {
+        background: #ff9800;
+    }
+
+    .preset-btn:hover {
+        background: #e68900;
+    }
+
+    .label {
+        margin-top: 15px;
+        font-weight: bold;
+    }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <h1>🔁 在线文本转换工具</h1>
+
+    <input type="file" id="fileInput">
+
+    <div class="label">自定义转换</div>
+    <div class="row">
+        <input type="text" id="fromText" placeholder="要替换的符号（如：,）">
+        <input type="text" id="toText" placeholder="替换成（如：|）">
+    </div>
+
+    <button onclick="convertText()">开始自定义转换</button>
+
+    <div class="label">内置规则</div>
+    <button class="preset-btn" onclick="sevenStarConvert()">
+        ⭐ 七星控转换（, → ----）
+    </button>
+
+    <textarea id="output" placeholder="转换后的内容会显示在这里..."></textarea>
+
+    <button class="download-btn" onclick="downloadFile()">下载文件</button>
+</div>
+
+<script>
+let originalContent = "";
+
+document.getElementById("fileInput").addEventListener("change", function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(event) {
+        originalContent = event.target.result;
+        document.getElementById("output").value = originalContent;
+    };
+    reader.readAsText(file);
+});
+
+// 自定义转换
+function convertText() {
+    const from = document.getElementById("fromText").value;
+    const to = document.getElementById("toText").value;
+
+    if (!from) {
+        alert("请输入要替换的符号");
+        return;
+    }
+
+    let result = originalContent.split(from).join(to);
+    document.getElementById("output").value = result;
+}
+
+// ⭐ 七星控转换
+function sevenStarConvert() {
+    if (!originalContent) {
+        alert("请先上传文件");
+        return;
+    }
+
+    let result = originalContent.split(",").join("----");
+    document.getElementById("output").value = result;
+}
+
+// 下载文件
+function downloadFile() {
+    const content = document.getElementById("output").value;
+
+    if (!content) {
+        alert("没有可下载内容");
+        return;
+    }
+
+    const blob = new Blob([content], { type: "text/plain" });
+
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "转换结果.txt";
+    a.click();
+}
+</script>
+
+</body>
+</html>
