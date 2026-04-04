@@ -2,121 +2,79 @@
 <html lang="zh">
 <head>
 <meta charset="UTF-8">
-<title>在线文本转换工具</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>文本转换工具</title>
+
+<!-- PWA 支持 -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#667eea">
+
 <style>
-    body {
-        font-family: "Microsoft YaHei", sans-serif;
-        background: linear-gradient(135deg, #667eea, #764ba2);
-        margin: 0;
-        padding: 0;
-        color: #333;
-    }
+body {
+    font-family: "Microsoft YaHei";
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    margin: 0;
+    color: #333;
+}
 
-    .container {
-        max-width: 720px;
-        margin: 60px auto;
-        background: #fff;
-        padding: 30px;
-        border-radius: 15px;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.2);
-    }
+.container {
+    max-width: 720px;
+    margin: 40px auto;
+    background: #fff;
+    padding: 20px;
+    border-radius: 15px;
+}
 
-    h1 {
-        text-align: center;
-        margin-bottom: 20px;
-    }
+h1 { text-align: center; }
 
-    input, button {
-        width: 100%;
-        padding: 12px;
-        margin-top: 10px;
-        border-radius: 8px;
-        border: 1px solid #ddd;
-        font-size: 14px;
-    }
+input, button, textarea {
+    width: 100%;
+    padding: 12px;
+    margin-top: 10px;
+    border-radius: 8px;
+    border: 1px solid #ddd;
+}
 
-    button {
-        background: #667eea;
-        color: #fff;
-        border: none;
-        cursor: pointer;
-        transition: 0.3s;
-    }
+textarea { height: 150px; }
 
-    button:hover {
-        background: #5a67d8;
-    }
+button {
+    background: #667eea;
+    color: white;
+    border: none;
+}
 
-    .row {
-        display: flex;
-        gap: 10px;
-    }
-
-    .row input {
-        flex: 1;
-    }
-
-    textarea {
-        width: 100%;
-        height: 160px;
-        margin-top: 10px;
-        border-radius: 8px;
-        border: 1px solid #ddd;
-        padding: 10px;
-        resize: none;
-    }
-
-    .download-btn {
-        background: #28a745;
-    }
-
-    .download-btn:hover {
-        background: #218838;
-    }
-
-    .preset-btn {
-        background: #ff9800;
-    }
-
-    .preset-btn:hover {
-        background: #e68900;
-    }
-
-    .label {
-        margin-top: 15px;
-        font-weight: bold;
-    }
+.preset { background: #ff9800; }
+.download { background: #28a745; }
+.copy { background: #009688; }
 </style>
 </head>
 
 <body>
 
 <div class="container">
-    <h1>🔁 在线文本转换工具</h1>
+    <h1>L----转换工具</h1>
 
     <input type="file" id="fileInput">
 
-    <div class="label">自定义转换</div>
-    <div class="row">
-        <input type="text" id="fromText" placeholder="要替换的符号（如：,）">
-        <input type="text" id="toText" placeholder="替换成（如：|）">
-    </div>
+    <input type="text" id="fromText" placeholder="要替换的符号">
+    <input type="text" id="toText" placeholder="替换成">
 
-    <button onclick="convertText()">开始自定义转换</button>
+    <button onclick="convertText()">开始转换</button>
 
-    <div class="label">内置规则</div>
-    <button class="preset-btn" onclick="sevenStarConvert()">
+    <button class="preset" onclick="sevenStarConvert()">
         ⭐ 七星控转换（, → ----）
     </button>
 
-    <textarea id="output" placeholder="转换后的内容会显示在这里..."></textarea>
+    <textarea id="output"></textarea>
 
-    <button class="download-btn" onclick="downloadFile()">下载文件</button>
+    <button class="download" onclick="saveFile()">📥 保存文件</button>
+    <button class="copy" onclick="copyText()">📋 复制内容</button>
 </div>
 
 <script>
 let originalContent = "";
 
+// 读取文件
 document.getElementById("fileInput").addEventListener("change", function(e) {
     const file = e.target.files[0];
     if (!file) return;
@@ -134,41 +92,50 @@ function convertText() {
     const from = document.getElementById("fromText").value;
     const to = document.getElementById("toText").value;
 
-    if (!from) {
-        alert("请输入要替换的符号");
-        return;
-    }
+    if (!from) return alert("请输入要替换的符号");
 
     let result = originalContent.split(from).join(to);
     document.getElementById("output").value = result;
 }
 
-// ⭐ 七星控转换
+// 七星控
 function sevenStarConvert() {
-    if (!originalContent) {
-        alert("请先上传文件");
-        return;
-    }
+    if (!originalContent) return alert("先上传文件");
 
     let result = originalContent.split(",").join("----");
     document.getElementById("output").value = result;
 }
 
-// 下载文件
-function downloadFile() {
+// ✅ 手机完美保存方案
+async function saveFile() {
     const content = document.getElementById("output").value;
-
-    if (!content) {
-        alert("没有可下载内容");
-        return;
-    }
+    if (!content) return alert("没有内容");
 
     const blob = new Blob([content], { type: "text/plain" });
+    const file = new File([blob], "转换结果.txt", { type: "text/plain" });
 
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "转换结果.txt";
-    a.click();
+    // 🔥 支持分享（iPhone / 安卓）
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+            await navigator.share({
+                title: "转换结果",
+                files: [file]
+            });
+        } catch (e) {
+            alert("取消分享");
+        }
+    } else {
+        // fallback
+        const url = URL.createObjectURL(blob);
+        window.open(url);
+    }
+}
+
+// 复制
+function copyText() {
+    const text = document.getElementById("output").value;
+    navigator.clipboard.writeText(text);
+    alert("已复制");
 }
 </script>
 
