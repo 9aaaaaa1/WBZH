@@ -3,23 +3,18 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>文本转换工具</title>
-
-<!-- PWA 支持 -->
-<link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#667eea">
+<title>L------批量文本转换工具</title>
 
 <style>
 body {
     font-family: "Microsoft YaHei";
     background: linear-gradient(135deg, #667eea, #764ba2);
     margin: 0;
-    color: #333;
 }
 
 .container {
-    max-width: 720px;
-    margin: 40px auto;
+    max-width: 800px;
+    margin: 30px auto;
     background: #fff;
     padding: 20px;
     border-radius: 15px;
@@ -35,8 +30,6 @@ input, button, textarea {
     border: 1px solid #ddd;
 }
 
-textarea { height: 150px; }
-
 button {
     background: #667eea;
     color: white;
@@ -45,97 +38,116 @@ button {
 
 .preset { background: #ff9800; }
 .download { background: #28a745; }
-.copy { background: #009688; }
+
+.file-list {
+    margin-top: 10px;
+    font-size: 13px;
+    color: #555;
+}
 </style>
 </head>
 
 <body>
 
 <div class="container">
-    <h1>L----转换工具</h1>
+    <h1>L------ 批量文本转换工具</h1>
 
-    <input type="file" id="fileInput">
+    <!-- 多文件上传 -->
+    <input type="file" id="fileInput" multiple>
+
+    <div class="file-list" id="fileList"></div>
 
     <input type="text" id="fromText" placeholder="要替换的符号">
     <input type="text" id="toText" placeholder="替换成">
 
-    <button onclick="convertText()">开始转换</button>
+    <button onclick="convertAll()">开始批量转换</button>
 
-    <button class="preset" onclick="sevenStarConvert()">
+    <button class="preset" onclick="sevenStarAll()">
         ⭐ 七星控转换（, → ----）
     </button>
 
-    <textarea id="output"></textarea>
+    <textarea id="output" placeholder="这里只显示第一个文件预览"></textarea>
 
-    <button class="download" onclick="saveFile()">📥 保存文件</button>
-    <button class="copy" onclick="copyText()">📋 复制内容</button>
+    <button class="download" onclick="downloadAll()">📥 批量下载</button>
 </div>
 
 <script>
-let originalContent = "";
+let filesData = []; // 存所有文件
 
-// 读取文件
+// 上传文件
 document.getElementById("fileInput").addEventListener("change", function(e) {
-    const file = e.target.files[0];
-    if (!file) return;
+    const files = e.target.files;
+    filesData = [];
 
-    const reader = new FileReader();
-    reader.onload = function(event) {
-        originalContent = event.target.result;
-        document.getElementById("output").value = originalContent;
-    };
-    reader.readAsText(file);
+    let listHtml = "";
+
+    Array.from(files).forEach((file, index) => {
+        const reader = new FileReader();
+
+        reader.onload = function(event) {
+            filesData.push({
+                name: file.name,
+                content: event.target.result,
+                result: event.target.result
+            });
+
+            if (index === 0) {
+                document.getElementById("output").value = event.target.result;
+            }
+        };
+
+        reader.readAsText(file);
+        listHtml += `📄 ${file.name}<br>`;
+    });
+
+    document.getElementById("fileList").innerHTML = listHtml;
 });
 
-// 自定义转换
-function convertText() {
+// 自定义批量转换
+function convertAll() {
     const from = document.getElementById("fromText").value;
     const to = document.getElementById("toText").value;
 
     if (!from) return alert("请输入要替换的符号");
 
-    let result = originalContent.split(from).join(to);
-    document.getElementById("output").value = result;
+    filesData.forEach(f => {
+        f.result = f.content.split(from).join(to);
+    });
+
+    document.getElementById("output").value = filesData[0].result;
 }
 
-// 七星控
-function sevenStarConvert() {
-    if (!originalContent) return alert("先上传文件");
+// 七星控批量
+function sevenStarAll() {
+    filesData.forEach(f => {
+        f.result = f.content.split(",").join("----");
+    });
 
-    let result = originalContent.split(",").join("----");
-    document.getElementById("output").value = result;
+    document.getElementById("output").value = filesData[0].result;
 }
 
-// ✅ 手机完美保存方案
-async function saveFile() {
-    const content = document.getElementById("output").value;
-    if (!content) return alert("没有内容");
+// 批量下载（手机兼容）
+async function downloadAll() {
+    if (filesData.length === 0) return alert("请先上传文件");
 
-    const blob = new Blob([content], { type: "text/plain" });
-    const file = new File([blob], "转换结果.txt", { type: "text/plain" });
+    for (let f of filesData) {
+        const blob = new Blob([f.result], { type: "text/plain" });
+        const file = new File([blob], f.name, { type: "text/plain" });
 
-    // 🔥 支持分享（iPhone / 安卓）
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
+        // 手机分享
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
             await navigator.share({
-                title: "转换结果",
+                title: f.name,
                 files: [file]
             });
-        } catch (e) {
-            alert("取消分享");
+        } else {
+            // PC下载
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = f.name;
+            a.click();
         }
-    } else {
-        // fallback
-        const url = URL.createObjectURL(blob);
-        window.open(url);
     }
-}
-
-// 复制
-function copyText() {
-    const text = document.getElementById("output").value;
-    navigator.clipboard.writeText(text);
-    alert("已复制");
 }
 </script>
 
