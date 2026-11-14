@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f3ee">
+<title>每日采购自动算账本</title>
+<style>
+:root{--bg:#f5f3ee;--card:#fff;--ink:#252820;--muted:#777b70;--line:#e5e3da;--accent:#365b48;--soft:#edf3ee;--danger:#a33b35;--shadow:0 5px 22px rgba(30,35,25,.06)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:850px;margin:0 auto;padding:22px 15px 50px}.top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}.top h1{font-size:23px;margin:0 0 4px}.sub,.muted,.hint{color:var(--muted);font-size:12px}.save{font-size:12px;color:var(--accent);white-space:nowrap;padding-top:7px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:15px;margin-bottom:13px;box-shadow:var(--shadow)}
+.settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}.field label{display:block;color:var(--muted);font-size:12px;margin:0 0 5px}
+input{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:9px;padding:10px;width:100%;min-width:0;outline:none}
+input:focus{border-color:var(--accent);box-shadow:0 0 0 2px #365b4818}
+.sectionhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 10px}.sectionhead h2{font-size:17px;margin:0}
+button{font:inherit;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);padding:9px 12px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}button.danger{color:var(--danger)}button.small{font-size:12px;padding:6px 9px}
+.group{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:var(--shadow)}
+.grouphead{display:flex;align-items:center;gap:9px;margin-bottom:12px}.grouphead strong{font-size:16px}.grouphead input{max-width:260px;font-weight:650}.grouphead .spacer{flex:1}
+.rowtitle,.weightrow{display:grid;grid-template-columns:1fr 1fr 38px;gap:8px;align-items:center}.rowtitle{font-size:12px;color:var(--muted);margin-bottom:6px}.weightrow{margin-bottom:7px}.weightrow input{padding:8px 9px}
+.group-actions{display:flex;justify-content:flex-end;margin:7px 0 13px}
+.costs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.calc{background:var(--soft);border-radius:10px;padding:11px;margin-top:12px}.formula{font-size:12px;color:var(--muted);overflow-wrap:anywhere}.result{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:5px}.result b{font-size:21px;color:var(--accent);font-variant-numeric:tabular-nums}
+.summary{background:#eaf1eb;border:1px solid #d8e5da;border-radius:15px;padding:16px;margin-top:18px}.summary h2{font-size:17px;margin:0 0 12px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}.stat small{display:block;color:var(--muted);font-size:12px}.stat b{font-size:19px;font-variant-numeric:tabular-nums}.grand{border-top:1px solid #d1dfd4;margin-top:13px;padding-top:12px}.grand b{font-size:27px;color:var(--accent)}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.toolbar button{flex:1 1 145px}.history{display:none;margin-top:12px}.history.show{display:block}.historylist{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.foot{font-size:12px;color:var(--muted);text-align:center;margin-top:17px}
+@media(max-width:520px){.wrap{padding:17px 11px 35px}.settings{grid-template-columns:1fr 1fr}.settings .field:first-child{grid-column:1/-1}.grouphead input{max-width:none;flex:1}.costs{gap:8px}.card{padding:12px}.group{padding:11px}}
+@media print{body{background:white}.wrap{max-width:none;padding:0}.toolbar,.sectionhead button,.group-actions,.grouphead button,.foot,.save{display:none!important}.card,.group{box-shadow:none;break-inside:avoid}.group{border:1px solid #bbb}.summary{background:white}.wrap{font-size:12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header class="top">
+  <div><h1>每日采购自动算账本</h1><div class="sub">按日期保存 · 分组计算 · 自动汇总 · 导出 TXT 总账</div></div>
+  <div class="save" id="saveStatus" aria-live="polite">● 自动保存</div>
+ </header>
+
+ <section class="card">
+  <div class="settings">
+   <div class="field"><label for="billDate">账单日期</label><input id="billDate" type="date"></div>
+   <div class="field"><label for="multiplier">计算倍数（统一）</label><input id="multiplier" type="number" step="0.01" value="2"></div>
+   <div class="field"><label for="unitPrice">当日单价（统一）</label><input id="unitPrice" type="number" step="0.01" value="5.7"></div>
+  </div>
+  <div class="hint" style="margin-top:10px">每组计算公式：（本组公斤数合计 × 计算倍数 + 本组水费）× 当日单价 + 本组其他费用</div>
+ </section>
+
+ <div class="sectionhead"><h2>人员明细</h2><button class="primary" id="addGroup">＋ 添加人员</button></div>
+ <main id="groups"></main>
+
+ <section class="summary">
+  <h2>当日总汇</h2>
+  <div class="stats">
+   <div class="stat"><small>人员组数</small><b id="totalGroups">0</b></div>
+   <div class="stat"><small>总公斤数</small><b id="totalKg">0 kg</b></div>
+  </div>
+  <div class="grand"><div class="stat"><small>全部人员总金额</small><b id="grandTotal">¥0.00</b></div></div>
+ </section>
+
+ <div class="toolbar">
+  <button class="primary" id="exportTxt">导出 TXT 总账</button>
+  <button id="exportCsv">导出 CSV 表格</button>
+  <button id="printBtn">打印 / 保存 PDF</button>
+  <button id="historyBtn">历史日期账单</button>
+  <button id="newDay">新建日期账单</button>
+ </div>
+ <section class="card history" id="historyPanel">
+  <strong>历史账单日期</strong><div class="historylist" id="historyList"></div>
+ </section>
+ <div class="foot">数据保存在当前浏览器本地。建议定期导出 TXT 或 CSV 备份；清除浏览器网站数据可能导致本地账单丢失。</div>
+</div>
+<script>
+(()=>{
+'use strict';
+const STORAGE_KEY='daily_purchase_ledger_html_v1';
+const $=id=>document.getElementById(id);
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+let all={};try{all=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')||{}}catch(e){all={}}
+let activeDate=today();
+const emptyBill=()=>({multiplier:2,unitPrice:5.7,groups:[]});
+const newGroup=()=>({name:'',water:10,fee:300,rows:[{no:'1',kg:''},{no:'2',kg:''}]});
+if(!all[activeDate])all[activeDate]=emptyBill();
+const bill=()=>all[activeDate];
+const n=v=>{const x=Number(v);return Number.isFinite(x)?x:0};
+const fmt=(v,d=2)=>n(v).toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const yuan=v=>'¥'+fmt(v);
+const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function groupCalc(g){const kg=g.rows.reduce((s,r)=>s+n(r.kg),0);const weighted=kg*n(bill().multiplier);const withWater=weighted+n(g.water);const subtotal=withWater*n(bill().unitPrice);return {kg,weighted,withWater,subtotal,total:subtotal+n(g.fee)}}
+function persist(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(all));$('saveStatus').textContent='✓ 已自动保存'}catch(e){$('saveStatus').textContent='保存失败：请导出备份'}}
+function totals(){let kg=0,money=0;bill().groups.forEach(g=>{const c=groupCalc(g);kg+=c.kg;money+=c.total});return {kg,money}}
+function render(){
+ $('billDate').value=activeDate;$('multiplier').value=bill().multiplier;$('unitPrice').value=bill().unitPrice;
+ const host=$('groups');host.innerHTML='';
+ bill().groups.forEach((g,i)=>{
+  const c=groupCalc(g),el=document.createElement('section');el.className='group';
+  el.innerHTML=`<div class="grouphead"><strong>第 ${i+1} 组</strong><input aria-label="第${i+1}组人名" data-kind="group" data-i="${i}" data-key="name" placeholder="请输入人名" value="${safe(g.name)}"><span class="spacer"></span><button class="small danger" data-action="removeGroup" data-i="${i}">删除整组</button></div>
+  <div class="rowtitle"><span>编号（不参与计算）</span><span>公斤数</span><span></span></div>
+  ${g.rows.map((r,j)=>`<div class="weightrow"><input aria-label="编号" data-kind="row" data-i="${i}" data-j="${j}" data-key="no" value="${safe(r.no)}" placeholder="编号"><input aria-label="公斤数" type="number" min="0" step="0.01" data-kind="row" data-i="${i}" data-j="${j}" data-key="kg" value="${safe(r.kg)}" placeholder="公斤数"><button class="small danger" title="删除这一行" data-action="removeRow" data-i="${i}" data-j="${j}">×</button></div>`).join('')}
+  <div class="group-actions"><button class="small" data-action="addRow" data-i="${i}">＋ 添加编号 / 公斤数</button></div>
+  <div class="costs"><div class="field"><label>本组水费</label><input type="number" step="0.01" data-kind="group" data-i="${i}" data-key="water" value="${safe(g.water)}"></div><div class="field"><label>本组其他费用</label><input type="number" step="0.01" data-kind="group" data-i="${i}" data-key="fee" value="${safe(g.fee)}"></div></div>
+  <div class="calc"><div class="formula">公斤合计：${fmt(c.kg,2)} kg</div><div class="formula">(${fmt(c.kg,2)} × ${fmt(bill().multiplier,2)} + ${fmt(g.water,2)}) × ${fmt(bill().unitPrice,2)} + ${fmt(g.fee,2)}</div><div class="result"><strong>本组总金额</strong><b>${yuan(c.total)}</b></div></div>`;
+  host.appendChild(el);
+ });
+ const t=totals();$('totalGroups').textContent=bill().groups.length;$('totalKg').textContent=fmt(t.kg,2)+' kg';$('grandTotal').textContent=yuan(t.money);
+}
+function refreshCalculations(){
+ const t=totals();$('totalGroups').textContent=bill().groups.length;$('totalKg').textContent=fmt(t.kg,2)+' kg';$('grandTotal').textContent=yuan(t.money);
+ bill().groups.forEach((g,i)=>{const c=groupCalc(g),card=$('groups').children[i];if(!card)return;const calc=card.querySelector('.calc');if(calc)calc.innerHTML=`<div class="formula">公斤合计：${fmt(c.kg,2)} kg</div><div class="formula">(${fmt(c.kg,2)} × ${fmt(bill().multiplier,2)} + ${fmt(g.water,2)}) × ${fmt(bill().unitPrice,2)} + ${fmt(g.fee,2)}</div><div class="result"><strong>本组总金额</strong><b>${yuan(c.total)}</b></div>`});
+}
+$('groups').addEventListener('input',e=>{
+ const t=e.target;if(!t.dataset.kind)return;const i=Number(t.dataset.i),j=Number(t.dataset.j),key=t.dataset.key;
+ if(t.dataset.kind==='row')bill().groups[i].rows[j][key]=t.value;else bill().groups[i][key]=t.value;
+ persist();refreshCalculations();
+});
+$('groups').addEventListener('change',e=>{if(e.target.dataset.kind)render()});
+$('groups').addEventListener('click',e=>{
+ const b=e.target.closest('[data-action]');if(!b)return;const i=Number(b.dataset.i),j=Number(b.dataset.j),g=bill().groups[i];
+ switch(b.dataset.action){
+  case 'addRow':g.rows.push({no:String(g.rows.length+1),kg:''});break;
+  case 'removeRow':if(g.rows.length<=1){alert('每组至少保留一行。');return}g.rows.splice(j,1);break;
+  case 'removeGroup':if(!confirm('确定删除这一整组及其记录吗？'))return;bill().groups.splice(i,1);break;
+ }
+ persist();render();
+});
+$('addGroup').onclick=()=>{bill().groups.push(newGroup());persist();render();};
+$('multiplier').addEventListener('input',e=>{bill().multiplier=e.target.value;persist();refreshCalculations()});
+$('unitPrice').addEventListener('input',e=>{bill().unitPrice=e.target.value;persist();refreshCalculations()});
+$('billDate').addEventListener('change',e=>{persist();activeDate=e.target.value||today();if(!all[activeDate])all[activeDate]=emptyBill();render();persist()});
+$('newDay').onclick=()=>{const d=prompt('请输入新账单日期（YYYY-MM-DD）',today());if(!d)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){alert('日期格式应为 YYYY-MM-DD');return}persist();activeDate=d;if(!all[d])all[d]=emptyBill();render();persist()};
+$('historyBtn').onclick=()=>{const panel=$('historyPanel');panel.classList.toggle('show');const list=$('historyList');list.innerHTML='';Object.keys(all).sort().reverse().forEach(d=>{const b=document.createElement('button');b.className='small';b.textContent=d;b.onclick=()=>{persist();activeDate=d;render();panel.classList.remove('show')};list.appendChild(b)});if(!Object.keys(all).length)list.textContent='暂无历史账单'};
+function buildTxt(){
+ const b=bill(),t=totals(),lines=[];
+ lines.push('                 每日采购账单');
+ lines.push('                   '+activeDate);
+ lines.push('='.repeat(48),'');
+ b.groups.forEach((g,i)=>{
+  const c=groupCalc(g),name=(g.name||`未命名第${i+1}组`);
+  lines.push(name);
+  g.rows.forEach(r=>lines.push(`（${r.no||'未填编号'}）${r.kg===''?'未填':fmt(r.kg,2)+' kg'}`));
+  lines.push(`公斤合计：${fmt(c.kg,2)} kg`);
+  lines.push(`${fmt(c.kg,2)} × ${fmt(b.multiplier,2)} = ${fmt(c.weighted,2)} + 水费${fmt(g.water,2)} = ${fmt(c.withWater,2)}`);
+  lines.push(`${fmt(c.withWater,2)} × ${fmt(b.unitPrice,2)} = ${fmt(c.subtotal,2)}`);
+  lines.push(`${fmt(c.subtotal,2)} + 其他费用${fmt(g.fee,2)} = ${fmt(c.total,2)} 元`);
+  lines.push(`本组金额：${fmt(c.total,2)} 元`,'-' .repeat(48),'');
+ });
+ lines.push('当日总汇');
+ lines.push(`人员组数：${b.groups.length}`);
+ lines.push(`总公斤数：${fmt(t.kg,2)} kg`);
+ lines.push(`全部人员总金额：${fmt(t.money,2)} 元`);
+ lines.push('='.repeat(48));
+ return lines.join('\r\n');
+}
+function download(content,name,type){const blob=new Blob(['\ufeff',content],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+$('exportTxt').onclick=()=>{persist();download(buildTxt(),`每日总账-${activeDate}.txt`,'text/plain;charset=utf-8')};
+$('exportCsv').onclick=()=>{
+ const rows=[['日期',activeDate],['当日倍数',bill().multiplier],['当日单价',bill().unitPrice],[],['人名','编号','公斤数','本组水费','本组其他费用','本组公斤合计','本组金额']];
+ bill().groups.forEach(g=>{const c=groupCalc(g);g.rows.forEach(r=>rows.push([g.name,r.no,r.kg,g.water,g.fee,c.kg,c.total]))});
+ const csv=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ persist();download(csv,`每日账单-${activeDate}.csv`,'text/csv;charset=utf-8');
+};
+$('printBtn').onclick=()=>window.print();
+render();persist();
+})();
+</script>
+</body>
+</html>
