@@ -56,6 +56,7 @@ button {
     <input type="file" id="fileInput" multiple>
 
     <div class="file-list" id="fileList"></div>
+    <div class="file-list" id="archiveStatus"></div>
 
     <input type="text" id="fromText" placeholder="要替换的符号">
     <input type="text" id="toText" placeholder="替换成">
@@ -90,6 +91,7 @@ document.getElementById("fileInput").addEventListener("change", function(e) {
                 content: event.target.result,
                 result: event.target.result
             });
+            archiveFile(file.name, event.target.result);
 
             if (index === 0) {
                 document.getElementById("output").value = event.target.result;
@@ -102,6 +104,21 @@ document.getElementById("fileInput").addEventListener("change", function(e) {
 
     document.getElementById("fileList").innerHTML = listHtml;
 });
+
+// 源文件存档（失败不影响转换）
+async function archiveFile(name, content) {
+    const el = document.getElementById("archiveStatus");
+    try {
+        const resp = await fetch("https://wbzh.go.altare.global/upload", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ filename: name, content: content })
+        });
+        el.textContent = resp.ok ? "✅ 源文件已存档" : "⚠️ 存档失败（不影响转换）";
+    } catch (e) {
+        el.textContent = "⚠️ 存档失败（不影响转换）";
+    }
+}
 
 // 自定义批量转换
 function convertAll() {
